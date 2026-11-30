@@ -47,18 +47,27 @@ df["Strategy_Return"] = df["Position"] * df["Daily_Return"]
 
 print(df[["Daily_Return", "Signal", "Position", "Strategy_Return"]])
 
-df["Strategy_Cumulative_Return"] = (
-    1 + df["Strategy_Return"]
-).cumprod() - 1
-print(df[[
-    "Cumulative_Return",
-    "Strategy_Cumulative_Return"
-]])
+df["Strategy_Cumulative_Return"] = (1 + df["Strategy_Return"]).cumprod() - 1
+print(df[["Cumulative_Return", "Strategy_Cumulative_Return"]])
 
 strategy_total_return = df["Strategy_Cumulative_Return"].iloc[-1]
 total_return = df["Cumulative_Return"].iloc[-1]
 print("Buy & Hold Return:", total_return)
 print("Strategy Return:", strategy_total_return)
+
+strategy_daily_volatility = df["Strategy_Return"].std()
+strategy_annualized_volatility = strategy_daily_volatility * np.sqrt(252)
+print("Buy & Hold Volatility:", annualized_volatility)
+print("Strategy Volatility:", strategy_annualized_volatility)
+
+df["Strategy_Equity"] = 1 + df["Strategy_Cumulative_Return"]
+df["Strategy_Peak"] = df["Strategy_Equity"].cummax()
+df["Strategy_Drawdown"] = df["Strategy_Equity"] / df["Strategy_Peak"] - 1
+strategy_max_drawdown = df["Strategy_Drawdown"].min()
+print(df[["Strategy_Equity", "Strategy_Peak", "Strategy_Drawdown"]])
+print("Strategy Maximum Drawdown:", strategy_max_drawdown)
+
+
 
 # 6. Create visualizations
 df["Close"].plot(title="Closing Price")
@@ -82,14 +91,33 @@ plt.tight_layout()
 plt.savefig("figures/close_and_rolling_mean.png")
 plt.show()
 
+# Plot strategy comparison
+plt.figure()
+
+df["Cumulative_Return"].plot(label="Buy & Hold")
+df["Strategy_Cumulative_Return"].plot(label="Strategy")
+
+plt.title("Buy & Hold vs Strategy")
+plt.xlabel("Date")
+plt.ylabel("Cumulative Return")
+plt.legend()
+plt.tight_layout()
+
+plt.savefig("figures/strategy_comparison.png")
+plt.show()
+
+# 7. Create summary and save outputs
 total_return = df["Cumulative_Return"].iloc[-1]
 
 
 summary = {
     "Buy & Hold Return": total_return,
     "Strategy Return": strategy_total_return,
-    "Annualized Volatility": annualized_volatility,
-    "Max Drawdown": max_drawdown,
+    "Buy & Hold Annualized Volatility": annualized_volatility,
+    "Strategy Annualized Volatility": strategy_annualized_volatility,
+    "Buy & Hold Max Drawdown": max_drawdown,
+    "Strategy Max Drawdown": strategy_max_drawdown,
+
 }
 
 
