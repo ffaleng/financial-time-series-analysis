@@ -4,8 +4,7 @@ import matplotlib.pyplot as plt
 
 
 # 1. Load data
-df = pd.read_csv("data/prices.csv")
-
+df = pd.read_csv("data/AAPL_prices.csv")
 
 
 # 2. Prepare time-series data
@@ -14,6 +13,14 @@ df["Date"] = pd.to_datetime(df["Date"])
 df = df.sort_values("Date")
 df = df.set_index("Date")
 
+print("Data Shape:", df.shape)
+print("Missing Values:")
+print(df.isna().sum())
+
+print("Duplicate Dates:", df.index.duplicated().sum())
+
+print("Start Date:", df.index.min())
+print("End Date:", df.index.max())
 
 
 # 3. Calculate returns and risk metrics
