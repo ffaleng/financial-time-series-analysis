@@ -2,8 +2,11 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
+
 # 1. Load data
 df = pd.read_csv("data/prices.csv")
+
+
 
 # 2. Prepare time-series data
 df["Date"] = pd.to_datetime(df["Date"])
@@ -11,12 +14,14 @@ df["Date"] = pd.to_datetime(df["Date"])
 df = df.sort_values("Date")
 df = df.set_index("Date")
 
+
+
 # 3. Calculate returns and risk metrics
 df["Daily_Return"] = df["Close"].pct_change()
 
-df = df.dropna(subset=["Daily_Return"])
-
 df["Cumulative_Return"] = (1 + df["Daily_Return"]).cumprod() - 1
+
+df["Cumulative_Return"] = df["Cumulative_Return"].fillna(0)
 
 daily_volatility = df["Daily_Return"].std()
 
@@ -29,47 +34,39 @@ df["Drawdown"] = df["Close"] / df["Peak"] - 1
 max_drawdown = df["Drawdown"].min()
 
 
+
 # 4. Calculate rolling statistics
 df["Rolling_Mean_3"] = df["Close"].rolling(window=3).mean()
 
 df["Rolling_Vol_3"] = df["Daily_Return"].rolling(window=3).std()
 
-# 5. Create trading signal
+
+
+# 5. Backtest strategy and calculate risk metrics
 
 df["Signal"] = (df["Close"] > df["Rolling_Mean_3"]).astype(int)
-print(df[["Close", "Rolling_Mean_3", "Signal"]])
 
 df["Position"] = df["Signal"].shift(1)
-print(df[["Signal", "Position"]])
-
 df["Position"] = df["Position"].fillna(0)
+
 df["Strategy_Return"] = df["Position"] * df["Daily_Return"]
 
-print(df[["Daily_Return", "Signal", "Position", "Strategy_Return"]])
-
 df["Strategy_Cumulative_Return"] = (1 + df["Strategy_Return"]).cumprod() - 1
-print(df[["Cumulative_Return", "Strategy_Cumulative_Return"]])
-
-strategy_total_return = df["Strategy_Cumulative_Return"].iloc[-1]
-total_return = df["Cumulative_Return"].iloc[-1]
-print("Buy & Hold Return:", total_return)
-print("Strategy Return:", strategy_total_return)
+df["Strategy_Cumulative_Return"] = df["Strategy_Cumulative_Return"].fillna(0)
 
 strategy_daily_volatility = df["Strategy_Return"].std()
 strategy_annualized_volatility = strategy_daily_volatility * np.sqrt(252)
-print("Buy & Hold Volatility:", annualized_volatility)
-print("Strategy Volatility:", strategy_annualized_volatility)
 
 df["Strategy_Equity"] = 1 + df["Strategy_Cumulative_Return"]
 df["Strategy_Peak"] = df["Strategy_Equity"].cummax()
 df["Strategy_Drawdown"] = df["Strategy_Equity"] / df["Strategy_Peak"] - 1
-strategy_max_drawdown = df["Strategy_Drawdown"].min()
-print(df[["Strategy_Equity", "Strategy_Peak", "Strategy_Drawdown"]])
-print("Strategy Maximum Drawdown:", strategy_max_drawdown)
 
+strategy_max_drawdown = df["Strategy_Drawdown"].min()
 
 
 # 6. Create visualizations
+plt.figure()
+
 df["Close"].plot(title="Closing Price")
 
 plt.xlabel("Date")
@@ -78,6 +75,8 @@ plt.tight_layout()
 
 plt.savefig("figures/closing price.png")
 plt.show()
+
+plt.figure()
 
 df["Close"].plot(label="Close")
 df["Rolling_Mean_3"].plot(label="3-Day Rolling Mean")
@@ -106,9 +105,11 @@ plt.tight_layout()
 plt.savefig("figures/strategy_comparison.png")
 plt.show()
 
+
+
 # 7. Create summary and save outputs
 total_return = df["Cumulative_Return"].iloc[-1]
-
+strategy_total_return = df["Strategy_Cumulative_Return"].iloc[-1]
 
 summary = {
     "Buy & Hold Return": total_return,
