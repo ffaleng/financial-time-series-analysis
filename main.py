@@ -52,24 +52,39 @@ df["Rolling_Vol_3"] = df["Daily_Return"].rolling(window=3).std()
 # 5. Backtest strategy and calculate risk metrics
 
 df["Signal"] = (df["Close"] > df["Rolling_Mean_3"]).astype(int)
+df["Close_Position"] = df["Signal"].shift(1).fillna(0)
+df["Turnover"] = df["Close_Position"].diff().abs().fillna(0)
 
-df["Position"] = df["Signal"].shift(1)
+total_trades = df["Turnover"].sum()
+transaction_cost_rate = 0.001
+df["Trading_Cost"] = df["Turnover"] * transaction_cost_rate
+
+df["Position"] = df["Signal"].shift(2)
 df["Position"] = df["Position"].fillna(0)
 
 df["Strategy_Return"] = df["Position"] * df["Daily_Return"]
+df["Net_Strategy_Return"] = df["Strategy_Return"] - df["Trading_Cost"]
 
 df["Strategy_Cumulative_Return"] = (1 + df["Strategy_Return"]).cumprod() - 1
 df["Strategy_Cumulative_Return"] = df["Strategy_Cumulative_Return"].fillna(0)
 
+df["Net_Strategy_Cumulative_Return"] = (1 + df["Net_Strategy_Return"]).cumprod() - 1
+df["Net_Strategy_Cumulative_Return"] =  df["Net_Strategy_Cumulative_Return"].fillna(0)
+
 strategy_daily_volatility = df["Strategy_Return"].std()
 strategy_annualized_volatility = strategy_daily_volatility * np.sqrt(252)
+net_strategy_daily_volatility = df["Net_Strategy_Return"].std()
+net_strategy_annualized_volatility = net_strategy_daily_volatility * np.sqrt(252)
 
 df["Strategy_Equity"] = 1 + df["Strategy_Cumulative_Return"]
 df["Strategy_Peak"] = df["Strategy_Equity"].cummax()
 df["Strategy_Drawdown"] = df["Strategy_Equity"] / df["Strategy_Peak"] - 1
-
 strategy_max_drawdown = df["Strategy_Drawdown"].min()
 
+df["Net_Strategy_Equity"] = 1 + df["Net_Strategy_Cumulative_Return"]
+df["Net_Strategy_Peak"] = df["Net_Strategy_Equity"].cummax()
+df["Net_Strategy_Drawdown"] = df["Net_Strategy_Equity"] / df["Net_Strategy_Peak"] - 1
+net_strategy_max_drawdown = df["Net_Strategy_Drawdown"].min()
 
 # 6. Create visualizations
 plt.figure()
@@ -101,7 +116,8 @@ plt.show()
 plt.figure()
 
 df["Cumulative_Return"].plot(label="Buy & Hold")
-df["Strategy_Cumulative_Return"].plot(label="Strategy")
+df["Strategy_Cumulative_Return"].plot(label="Gross Strategy")
+df["Net_Strategy_Cumulative_Return"].plot(label="Net Strategy")
 
 plt.title("Buy & Hold vs Strategy")
 plt.xlabel("Date")
@@ -117,6 +133,7 @@ plt.show()
 # 7. Create summary and save outputs
 total_return = df["Cumulative_Return"].iloc[-1]
 strategy_total_return = df["Strategy_Cumulative_Return"].iloc[-1]
+net_strategy_total_return =  df["Net_Strategy_Cumulative_Return"].iloc[-1]
 
 summary = {
     "Buy & Hold Return": total_return,
@@ -125,7 +142,11 @@ summary = {
     "Strategy Annualized Volatility": strategy_annualized_volatility,
     "Buy & Hold Max Drawdown": max_drawdown,
     "Strategy Max Drawdown": strategy_max_drawdown,
-
+    "Net Strategy Return": net_strategy_total_return,
+    "Total Trades": total_trades,
+    "Transaction Cost Rate": transaction_cost_rate,
+    "Net Strategy Annualized Volatility": net_strategy_annualized_volatility,
+    "Net Strategy Max Drawdown": net_strategy_max_drawdown,
 }
 
 
